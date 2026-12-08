@@ -41,15 +41,15 @@ flowchart TD
 ## Demo walkthrough
 
 1. Open the student landing page and start a guided support conversation.
-2. Choose or enter concerns; the scripted conversation branches and recognizes keywords.
+2. Choose or enter concerns; the Gemini mode proposes support signals and follow-up questions; static mode uses scripted branches and keywords.
 3. Review the summary and the representative shared support case `STU-10482`.
 4. Explore its departmental tasks, support plan and messaging.
 5. Open department dashboards and the administrator overview to see coordinated work and illustrative metrics.
 
 ## Prototype boundaries
 
-- Vanilla JavaScript, HTML, CSS and Vite; no backend or database was required for the challenge.
-- Intake is rule-based, not a live LLM integration. Case creation currently demonstrates a seeded case rather than persisting a new record for each conversation.
+- Vanilla JavaScript, HTML, CSS and Vite; no backend or database was required for the original challenge. The upgraded version adds one optional serverless endpoint.
+- Intake optionally calls a Gemini-backed serverless classifier; the original rule-based conversation remains available as a fallback. Case creation currently demonstrates a seeded case rather than persisting a new record for each conversation.
 - Role-specific screens are demonstrations, not authentication or server-enforced authorization.
 - Case data, sentiment confidence, dashboard metrics and messages are illustrative. Changes are in browser memory and reset on reload.
 - Do not enter real student information. This is not a clinical assessment or a production support service.
@@ -57,3 +57,9 @@ flowchart TD
 ## Future production considerations
 
 Persistent case/task storage, authenticated role and field-level access, consent and audit logs, validated routing, human review for sensitive concerns, and automated integration tests. These are proposed extensions, not features claimed for the original prototype.
+
+## Optional Gemini upgrade (December 2026)
+
+The original one-hour prototype remains available on static hosting. To enable AI intake, import this repository into Vercel, select Vite, and configure `GEMINI_API_KEY` (server-only), `GEMINI_MODEL` (optional), and `VITE_AI_ENABLED=true` (public build flag). Redeploy after changing variables. For local full-stack development use `npx vercel dev` with local environment variables; `npm run dev` alone serves only the frontend. Never prefix the API key with VITE_ or commit it.
+
+`src/intake.js` sends up to eight fictional messages to `POST /api/intake`; `api/intake.js` calls Gemini with a structured JSON schema, validates allowed signals and returns a follow-up or readiness flag. On failure the browser uses its original scripted intake. Confirmation still opens the seeded case demonstration, not a dynamically persisted case. The public endpoint has no authentication or rate limiting; configure provider quotas and access protection before sharing an AI-enabled deployment. Do not enter real personal or medical details. Live Gemini calls and deployment require user configuration and have not been verified.
