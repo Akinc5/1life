@@ -60,6 +60,10 @@ function render() {
 }
 
 // ── Helper ──
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+}
+
 function h(tag, attrs = {}, children = '') {
   const attrStr = Object.entries(attrs).map(([k, v]) => {
     if (k === 'onclick' || k === 'oninput') return '';
@@ -544,6 +548,10 @@ function renderBrowseSupport() {
 // STUDENT CHAT
 // ============================================
 function renderStudentChat() {
+  currentBranch = null;
+  branchStep = 0;
+  collectedSignals = [];
+  window._chatConfirmHandler = null;
   state.chatMessages = [];
   state.chatStep = 0;
   
@@ -663,7 +671,11 @@ function sendMessage() {
   const msg = input.value.trim();
   if (!msg) return;
   input.value = '';
-  handleUserMessage(msg);
+  if (window._chatConfirmHandler) {
+    const confirm = window._chatConfirmHandler;
+    window._chatConfirmHandler = null;
+    confirm(msg);
+  } else handleUserMessage(msg);
 }
 
 function handleUserMessage(text) {
@@ -741,9 +753,7 @@ function showSummary() {
   document.getElementById('pStep2')?.classList.add('active');
   document.getElementById('pStep3')?.classList.add('active');
   
-  if (collectedSignals.length < 2) {
-    collectedSignals = ['Academic pressure', 'Financial concern', 'Wellbeing concern', 'Accommodation concern'];
-  }
+  if (!collectedSignals.length) collectedSignals.push('General support request');
   
   const summaryText = `Thanks. I've got a clearer picture now.\n\nHere's what I've understood:\n\n• ${collectedSignals.join('\n• ')}\n\nDoes that sound right? I'll create a support plan based on this.`;
   
@@ -753,6 +763,12 @@ function showSummary() {
     // After user confirms, show case creation
     const confirmHandler = (text) => {
       addUserMessage(text);
+      if (!/^(yes\b|correct\b|confirm\b)/i.test(text.trim())) {
+        if (!/^(I'd like to add something|Can I change something\?)$/i.test(text.trim())) collectSignal(text);
+        addAiMessage('Please describe any additional or corrected concerns, or confirm to view the illustrative support plan.', ["Yes, that's right"]);
+        window._chatConfirmHandler = confirmHandler;
+        return;
+      }
       setTimeout(() => {
         addAiMessage("Great. I'm creating your support plan now. Our teams will be in touch soon.\n\nYou'll be able to see your plan and track everything in one place. 💙", null);
         setTimeout(() => {
@@ -785,7 +801,7 @@ function addAiMessage(text, quickReplies) {
     const msg = document.createElement('div');
     msg.className = 'chat-msg ai-msg animate-in';
     
-    const formattedText = text.replace(/\n/g, '<br>');
+    const formattedText = escapeHtml(text).replace(/\n/g, '<br>');
     
     msg.innerHTML = `
       <div class="msg-avatar"><svg width="20" height="20" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="var(--primary)"/><path d="M16 8a6 6 0 0 1 6 6c0 4-6 10-6 10S10 18 10 14a6 6 0 0 1 6-6z" fill="white"/><circle cx="16" cy="14" r="2.5" fill="var(--primary)"/></svg></div>
@@ -807,8 +823,9 @@ function addAiMessage(text, quickReplies) {
         btn.style.borderColor = 'var(--primary)';
         
         if (window._chatConfirmHandler) {
-          window._chatConfirmHandler(btn.textContent);
+          const confirm = window._chatConfirmHandler;
           window._chatConfirmHandler = null;
+          confirm(btn.textContent);
         } else {
           handleUserMessage(btn.textContent);
         }
@@ -825,7 +842,7 @@ function addUserMessage(text) {
   msg.className = 'chat-msg user-msg animate-in';
   msg.innerHTML = `
     <div class="msg-content">
-      <div class="msg-bubble">${text}</div>
+      <div class="msg-bubble">${escapeHtml(text)}</div>
     </div>
   `;
   messagesEl.appendChild(msg);
@@ -902,7 +919,7 @@ function renderCaseCreated() {
   
   setupMobileMenu();
   setupNotifications();
-  showToast('Case created', 'Case #STU-10482 has been created and routed to 4 departments.', 'success');
+  showToast('Case created', 'Showing the sample case with tasks across 5 departments.', 'success');
 }
 
 // ============================================
@@ -1169,12 +1186,12 @@ function renderMessages() {
                         <span>${m.time}</span>
                       </div>
                       <div class="msg-bubble">
-                        ${m.text}
+                        ${escapeHtml(m.text)}
                         ${m.attachment ? `
-                          <div class="attachment-chip" data-file="${m.attachment.name}">
+                          <div class="attachment-chip" data-file="${escapeHtml(m.attachment.name)}">
                             ${icon('file', 14)}
                             <div>
-                              <strong style="display:block">${m.attachment.name}</strong>
+                              <strong style="display:block">${escapeHtml(m.attachment.name)}</strong>
                               <span style="color:var(--text-tertiary)">${m.attachment.size} · Click to download</span>
                             </div>
                           </div>
