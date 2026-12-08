@@ -7,6 +7,7 @@ import './app.css';
 import { state, on, emit, navigateTo, DEPARTMENTS, getDept, cases, getCase, getDeptStats, updateTaskStatus, adminStats, deptMatrix, supportFlow, emergingSignals, messageThreads, getMessageThreads, getMessageThread, sendStudentMessage } from './state.js';
 import { icon } from './icons.js';
 import { showToast } from './toast.js';
+import { checkIntake } from './intake.js';
 
 const app = document.getElementById('app');
 
@@ -548,6 +549,9 @@ function renderBrowseSupport() {
 // STUDENT CHAT
 // ============================================
 function renderStudentChat() {
+  intakeHistory = [];
+  intakeBusy = false;
+  intakeSession++;
   currentBranch = null;
   branchStep = 0;
   collectedSignals = [];
@@ -581,7 +585,7 @@ function renderStudentChat() {
         </div>
         <div class="chat-input-area">
           <div class="chat-input-wrapper">
-            <input type="text" id="chatInput" placeholder="Type your message..." autocomplete="off" />
+            <input type="text" id="chatInput" placeholder="Type a fictional demo message..." maxlength="1000" autocomplete="off" />
             <button class="btn btn-primary btn-icon" id="chatSendBtn">${icon('send', 18)}</button>
           </div>
         </div>
@@ -646,6 +650,9 @@ const conversationTree = {
 let currentBranch = null;
 let branchStep = 0;
 let collectedSignals = [];
+let intakeHistory = [];
+let intakeBusy = false;
+let intakeSession = 0;
 
 function initChat() {
   const messagesEl = document.getElementById('chatMessages');
@@ -653,6 +660,7 @@ function initChat() {
   const sendBtn = document.getElementById('chatSendBtn');
   const talkBtn = document.getElementById('talkToPersonBtn');
   
+  addAiMessage('Demo only: use fictional information. AI mode sends your messages to Gemini for classification.', null);
   // Initial AI message
   setTimeout(() => addAiMessage(chatFlow[0].ai, chatFlow[0].quickReplies), 600);
   
@@ -667,6 +675,7 @@ function initChat() {
 }
 
 function sendMessage() {
+  if (intakeBusy) return;
   const input = document.getElementById('chatInput');
   const msg = input.value.trim();
   if (!msg) return;
@@ -678,8 +687,29 @@ function sendMessage() {
   } else handleUserMessage(msg);
 }
 
-function handleUserMessage(text) {
+async function handleUserMessage(text) {
+  if (intakeBusy || !text.trim()) return;
   addUserMessage(text);
+  const session = intakeSession;
+  intakeHistory.push(text.slice(0, 1000));
+  intakeBusy = true;
+  const input = document.getElementById('chatInput');
+  const send = document.getElementById('chatSendBtn');
+  if (input) input.disabled = true;
+  if (send) send.disabled = true;
+  const result = await checkIntake(intakeHistory);
+  if (session !== intakeSession || state.currentView !== 'student-chat') return;
+  intakeBusy = false;
+  if (input) input.disabled = false;
+  if (send) send.disabled = false;
+  if (result) {
+    collectedSignals = result.signals;
+    if (result.ready || intakeHistory.length >= 5) showSummary();
+    else addAiMessage(result.reply, null);
+    return;
+  }
+  // Replay prior AI-mode inputs through local classification if the provider fails.
+  intakeHistory.forEach(collectSignal);
   
   // First message — determine branch
   if (!currentBranch) {
@@ -816,6 +846,7 @@ function addAiMessage(text, quickReplies) {
     // Quick reply handlers
     msg.querySelectorAll('.quick-reply-btn').forEach(btn => {
       btn.addEventListener('click', () => {
+        if (intakeBusy) return;
         // Disable all quick replies
         msg.querySelectorAll('.quick-reply-btn').forEach(b => { b.disabled = true; b.style.opacity = '0.5'; });
         btn.style.opacity = '1';
