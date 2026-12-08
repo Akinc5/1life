@@ -49,3 +49,9 @@ Thumbs.db
 *.exe
 *.dll
 *.pkl
+
+# Local secrets
+.env
+.env.*
+!.env.example
+.vercel/
