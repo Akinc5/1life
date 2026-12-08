@@ -23,11 +23,13 @@ export function showToast(title, message, type = 'info') {
   toast.innerHTML = `
     <div class="toast-icon">${iconMap[type] || iconMap.info}</div>
     <div class="toast-content">
-      <div class="toast-title">${title}</div>
-      ${message ? `<div class="toast-message">${message}</div>` : ''}
+      <div class="toast-title"></div>
+      ${message ? `<div class="toast-message"></div>` : ''}
     </div>
     <button class="toast-close" onclick="this.closest('.toast').remove()">${icon('x', 14)}</button>
   `;
+  toast.querySelector('.toast-title').textContent = title;
+  if (message) toast.querySelector('.toast-message').textContent = message;
   container.appendChild(toast);
 
   setTimeout(() => {
