@@ -113,7 +113,7 @@ function globalNav(mode = 'student') {
   const isStudent = mode === 'student';
   const isDept = mode === 'dept';
   const isAdmin = mode === 'admin';
-  const currentDeptId = state.currentDept || 'academic-affairs';
+  const currentDeptId = getDept(state.currentDept).id;
   
   return `
     <header class="global-header">
@@ -188,7 +188,7 @@ function renderRegister() {
           <div class="register-features">
             <div class="register-feature"><span>💬</span> AI-powered support that understands you</div>
             <div class="register-feature"><span>🔗</span> All your support in one place</div>
-            <div class="register-feature"><span>🔒</span> Private, secure & confidential</div>
+            <div class="register-feature"><span>🔒</span> Demonstration of privacy-aware design</div>
           </div>
         </div>
       </div>
@@ -427,7 +427,7 @@ function renderStudentLanding() {
         </div>
       </div>
       <div class="landing-trust animate-in-delay-3">
-        <p>🔒 Private and confidential. Your information is only shared with the teams supporting you.</p>
+        <p>Prototype demo · Fictional student data only · No real support requests are sent.</p>
       </div>
     </main>
   `;
@@ -662,11 +662,12 @@ function initChat() {
   
   addAiMessage('Demo only: use fictional information. AI mode sends your messages to Gemini for classification.', null);
   // Initial AI message
-  setTimeout(() => addAiMessage(chatFlow[0].ai, chatFlow[0].quickReplies), 600);
+  const session = intakeSession;
+  setTimeout(() => { if (session === intakeSession && state.currentView === 'student-chat') addAiMessage(chatFlow[0].ai, chatFlow[0].quickReplies); }, 600);
   
   // Talk to person
   talkBtn.addEventListener('click', () => {
-    showToast('Connecting you', 'A support advisor will be with you shortly.', 'info');
+    showToast('Connecting you', 'This demo illustrates escalation to a support advisor; no live transfer occurs.', 'info');
   });
   
   // Send
@@ -680,6 +681,7 @@ function sendMessage() {
   const msg = input.value.trim();
   if (!msg) return;
   input.value = '';
+  document.querySelectorAll('#chatMessages .quick-reply-btn').forEach(b => { b.disabled = true; });
   if (window._chatConfirmHandler) {
     const confirm = window._chatConfirmHandler;
     window._chatConfirmHandler = null;
@@ -715,7 +717,7 @@ async function handleUserMessage(text) {
   if (!currentBranch) {
     // Find closest branch
     const branches = Object.keys(conversationTree);
-    currentBranch = branches.find(b => b === text) || branches.find(b => text.toLowerCase().includes(b.toLowerCase().split(' ')[1])) || "I'm feeling overwhelmed";
+    currentBranch = branches.find(b => b === text) || (/accommodation|housing|hostel|rent/i.test(text) ? "I have a problem with accommodation" : /money|financ|fees|afford/i.test(text) ? "I'm worried about money" : /stud(y|ies)|academic|exam|class/i.test(text) ? "I'm struggling with my studies" : /overwhelm|stress|wellbeing/i.test(text) ? "I'm feeling overwhelmed" : 'Something else');
     branchStep = 0;
     
     // Collect initial signal
@@ -723,7 +725,7 @@ async function handleUserMessage(text) {
     
     // Show next AI message
     const next = conversationTree[currentBranch][branchStep];
-    setTimeout(() => addAiMessage(next.ai, next.quickReplies), 800 + Math.random() * 500);
+    setTimeout(() => { if (session === intakeSession && state.currentView === 'student-chat') addAiMessage(next.ai, next.quickReplies); }, 800 + Math.random() * 500);
     return;
   }
   
@@ -747,7 +749,7 @@ async function handleUserMessage(text) {
   // Update progress
   if (branchStep >= 1) document.getElementById('pStep2')?.classList.add('active');
   
-  setTimeout(() => addAiMessage(next.ai, next.quickReplies), 800 + Math.random() * 500);
+  setTimeout(() => { if (session === intakeSession && state.currentView === 'student-chat') addAiMessage(next.ai, next.quickReplies); }, 800 + Math.random() * 500);
 }
 
 function collectSignal(text) {
@@ -774,9 +776,7 @@ function collectSignal(text) {
     if (!collectedSignals.includes('Personal/family issues')) collectedSignals.push('Personal/family issues');
   }
   // Ensure at least some signals
-  if (collectedSignals.length === 0) {
-    collectedSignals.push('General support request');
-  }
+  if (collectedSignals.length > 1) collectedSignals = collectedSignals.filter(s => s !== 'General support request');
 }
 
 function showSummary() {
@@ -785,9 +785,11 @@ function showSummary() {
   
   if (!collectedSignals.length) collectedSignals.push('General support request');
   
-  const summaryText = `Thanks. I've got a clearer picture now.\n\nHere's what I've understood:\n\n• ${collectedSignals.join('\n• ')}\n\nDoes that sound right? I'll create a support plan based on this.`;
+  const summaryText = `Thanks. I've got a clearer picture now.\n\nHere's what I've understood:\n\n• ${collectedSignals.join('\n• ')}\n\nDoes that sound right? Confirm to explore a representative support plan.`;
   
+  const session = intakeSession;
   setTimeout(() => {
+    if (session !== intakeSession || state.currentView !== 'student-chat') return;
     addAiMessage(summaryText, ["Yes, that's right", "I'd like to add something", "Can I change something?"]);
     
     // After user confirms, show case creation
@@ -800,9 +802,9 @@ function showSummary() {
         return;
       }
       setTimeout(() => {
-        addAiMessage("Great. I'm creating your support plan now. Our teams will be in touch soon.\n\nYou'll be able to see your plan and track everything in one place. 💙", null);
+        addAiMessage("Great. Let's explore the sample support case and its coordinated departmental tasks. 💙", null);
         setTimeout(() => {
-          location.hash = '#/case-created';
+          if (session === intakeSession && state.currentView === 'student-chat') location.hash = '#/case-created';
         }, 2000);
       }, 500);
     };
@@ -837,7 +839,7 @@ function addAiMessage(text, quickReplies) {
       <div class="msg-avatar"><svg width="20" height="20" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="var(--primary)"/><path d="M16 8a6 6 0 0 1 6 6c0 4-6 10-6 10S10 18 10 14a6 6 0 0 1 6-6z" fill="white"/><circle cx="16" cy="14" r="2.5" fill="var(--primary)"/></svg></div>
       <div class="msg-content">
         <div class="msg-bubble">${formattedText}</div>
-        ${quickReplies ? `<div class="quick-replies">${quickReplies.map(r => `<button class="quick-reply-btn">${r}</button>`).join('')}</div>` : ''}
+        ${quickReplies ? `<div class="quick-replies">${quickReplies.map(r => `<button class="quick-reply-btn">${escapeHtml(r)}</button>`).join('')}</div>` : ''}
       </div>
     `;
     messagesEl.appendChild(msg);
@@ -848,7 +850,7 @@ function addAiMessage(text, quickReplies) {
       btn.addEventListener('click', () => {
         if (intakeBusy) return;
         // Disable all quick replies
-        msg.querySelectorAll('.quick-reply-btn').forEach(b => { b.disabled = true; b.style.opacity = '0.5'; });
+        messagesEl.querySelectorAll('.quick-reply-btn').forEach(b => { b.disabled = true; b.style.opacity = '0.5'; });
         btn.style.opacity = '1';
         btn.style.background = 'var(--primary-lightest)';
         btn.style.borderColor = 'var(--primary)';
@@ -895,7 +897,7 @@ function renderCaseCreated() {
             <svg width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="var(--success-light)" stroke="var(--success)" stroke-width="2"/><polyline points="15 24 21 30 33 18" fill="none" stroke="var(--success)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </div>
           <p class="case-created-subtitle">Thanks. I've got a clearer picture now.</p>
-          <h1>Your support case has been created</h1>
+          <h1>Your sample support case</h1>
         </div>
         
         <div class="case-summary-card card animate-in-delay-1">
@@ -922,14 +924,14 @@ function renderCaseCreated() {
         </div>
         
         <div class="case-next animate-in-delay-2">
-          <h2>Here's what we'll do next</h2>
+          <h2>Example departmental support tasks</h2>
           <div class="tasks-grid">
             ${c.tasks.map((t, i) => {
               const d = getDept(t.dept);
               return `
                 <div class="task-card card animate-in-delay-${i + 2}" style="animation-delay:${0.2 + i * 0.1}s">
                   <div class="task-number">TASK ${String(i + 1).padStart(2, '0')}</div>
-                  <h3>${t.title}</h3>
+                  <h3>${escapeHtml(t.title)}</h3>
                   <div class="task-meta">
                     <div class="task-owner"><span class="text-secondary">Owner:</span> <span style="color:${d.color}">${d.icon} ${d.name}</span></div>
                     <div class="task-status">${statusBadge(t.status)}</div>
@@ -950,7 +952,7 @@ function renderCaseCreated() {
   
   setupMobileMenu();
   setupNotifications();
-  showToast('Case created', 'Showing the sample case with tasks across 5 departments.', 'success');
+  showToast('Demo case', `Showing the sample case with tasks across ${c.departments.length} departments.`, 'info');
 }
 
 // ============================================
@@ -1025,8 +1027,8 @@ function renderSupportPlan() {
                   ${isComplete ? `<span class="sc-check">${icon('checkCircle', 20)}</span>` : isActive ? '<span class="sc-active">●</span>' : '<span class="sc-pending">○</span>'}
                 </div>
                 <div class="support-card-content">
-                  <h3>${t.title}</h3>
-                  <p class="text-sm text-secondary">${t.lastUpdate || t.description}</p>
+                  <h3>${escapeHtml(t.title)}</h3>
+                  <p class="text-sm text-secondary">${escapeHtml(t.lastUpdate || t.description)}</p>
                   <div class="support-card-dept" style="color:${d.color}">${d.icon} ${d.name}</div>
                 </div>
                 ${statusBadge(t.status)}
@@ -1197,7 +1199,7 @@ function renderMessages() {
               <div style="background:rgba(220,38,38,0.06);border-bottom:1px solid rgba(220,38,38,0.2);padding:var(--space-2) var(--space-6);display:flex;align-items:center;gap:var(--space-2)">
                 <span style="font-size:13px">🔒</span>
                 <span class="text-xs text-secondary">
-                  <strong>Tier 3 Restricted Confidential Thread:</strong> Messages and clinical/disciplinary notes in this channel are separated from general student records and strictly protected.
+                  <strong>Tier 3 — simulated restricted thread:</strong> This screen illustrates sensitive-information handling; access restrictions are not enforced in this prototype.
                 </span>
               </div>
             ` : ''}
@@ -1549,8 +1551,8 @@ function renderCaseDetail() {
                         <div class="task-detail-dept" style="color:${d.color}">${d.icon} ${d.name}</div>
                         ${statusBadge(t.status)}
                       </div>
-                      <h3>${t.title}</h3>
-                      <p class="text-sm text-secondary">${t.description}</p>
+                      <h3>${escapeHtml(t.title)}</h3>
+                      <p class="text-sm text-secondary">${escapeHtml(t.description)}</p>
                       <div class="task-detail-meta">
                         <span class="text-sm"><strong>Assigned to:</strong> ${t.assignee}</span>
                         ${t.lastUpdate ? `<span class="text-sm text-secondary">${icon('clock', 14)} ${t.lastUpdate}</span>` : ''}
@@ -1601,7 +1603,7 @@ function renderCaseDetail() {
                       <div class="timeline-content">
                         <div class="timeline-time">${ev.time}</div>
                         <div class="timeline-event-text">${ev.event}</div>
-                        <div class="timeline-detail">${ev.detail}</div>
+                        <div class="timeline-detail">${escapeHtml(ev.detail)}</div>
                       </div>
                     </div>
                   `;
@@ -1651,7 +1653,7 @@ function renderCaseDetail() {
   setupNotifications();
   
   document.getElementById('updateCaseBtn')?.addEventListener('click', () => {
-    showToast('Case updated', 'All changes have been saved.', 'success');
+    showToast('Case updated', 'Changes updated for this demo session.', 'success');
   });
 
   // Add Department Collaboration
@@ -1791,9 +1793,9 @@ function renderDeptDashboard() {
             <div class="tier3-confidential-banner-content">
               <div class="tier3-icon">🔒</div>
               <div>
-                <strong style="color:var(--danger);font-size:var(--font-sm);display:block">Tier 3 Restricted Confidentiality Protocol Active</strong>
+                <strong style="color:var(--danger);font-size:var(--font-sm);display:block">Tier 3 — simulated confidentiality policy</strong>
                 <span class="text-xs text-secondary">
-                  Case disclosures and records within <strong>${dept.name}</strong> are restricted to certified staff. Student welfare and statutory privacy protections apply. All access is audited.
+                  This demonstration illustrates restricted records for <strong>${dept.name}</strong>. Production access controls and audit logging are not implemented.
                 </span>
               </div>
             </div>
